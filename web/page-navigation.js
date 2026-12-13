@@ -35,7 +35,7 @@ export function createPageNavigation({nav, panels, controllers = {}, onError, on
     const requested = split < 0 ? raw : raw.slice(0, split);
     const aliased = requested === "adapters" ? "dvb-cards" : requested;
     const allowed = pages.has(aliased) && canAccess(aliased);
-    const name = allowed ? aliased : "overview";
+    const name = allowed ? aliased : "streams";
     let canonical = name + (allowed && split >= 0 ? raw.slice(split) : "");
     if (restore && split < 0 && allowed) canonical = remembered.get(name) || name;
     if (win.location.hash !== `#${canonical}`) win.history.replaceState(null, "", `#${canonical}`);

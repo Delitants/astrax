@@ -616,7 +616,7 @@ func (s *Store) statusLocked(now time.Time) model.Status {
 	}
 
 	return model.Status{
-		Version:         s.config.Version,
+		Version:         model.DefaultVersion,
 		StartedAt:       s.started,
 		Now:             now,
 		UptimeSeconds:   int64(now.Sub(s.started).Seconds()),

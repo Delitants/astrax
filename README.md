@@ -5,9 +5,9 @@ DVB cards, streams and network outputs.
 
 ## Install
 
-The v0.1.1 `.run` installer supports **Ubuntu 24.04 amd64 with systemd**.
+The v0.1.3 `.run` installer supports **Ubuntu 24.04 amd64 with systemd**.
 Download the installer, matching source/notices archive and checksums from
-[AstraX v0.1.1](https://github.com/Delitants/astrax/releases/tag/v0.1.1).
+[AstraX v0.1.3](https://github.com/Delitants/astrax/releases/tag/v0.1.3).
 
 Clean installations only: existing AstraX files or services are refused, not
 migrated or overwritten. Installation does not start the service; activation
@@ -23,10 +23,8 @@ levels. See [Management accounts](docs/accounts.md).
 
 ## Known limits
 
-The exact installer passed isolated Linux installation, rollback and permissions
-checks. Installed-host service start/boot, privileged ownership-helper execution,
-and live DVB/softcam/media validation remain unverified or deferred. OpenRC,
-SysV and other platforms are not supported by this installer.
+The installer does not test live DVB, softcam, or playback. OpenRC, SysV and
+other platforms are not supported by this installer.
 
 ## Source and license
 

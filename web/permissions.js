@@ -2,7 +2,7 @@
 // Copyright (C) Delitants
 
 const roles = ['administrator', 'operator', 'viewer'];
-const monitoringPages = ['overview', 'streams', 'dvb-cards', 'dvb-streams', 'account'];
+const monitoringPages = ['streams', 'dvb-cards', 'dvb-streams', 'account'];
 const administratorPages = ['softcams', 'epg', 'api', 'settings', 'logs', 'users'];
 const valid = user => user?.enabled === true && roles.includes(user.role);
 

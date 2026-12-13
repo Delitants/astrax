@@ -84,6 +84,51 @@ async function fixture(t, {canManage,canControl,confirmAction = () => true} = {}
 }
 const writes = f => f.calls.filter(call => call.options.method && call.options.method !== 'GET');
 
+test('inventory lists board identity separately from capabilities without guessing S2X on an older model', async t => {
+  const f = await fixture(t);
+  const samples = [
+    ['TurboSight TBS 6916 (Octa DVB-S/S2/S2X)', 'TurboSight', ['dvbs2'],
+      'TurboSight TBS 6916', 'DVB-S/S2/S2X', '/tuner-tbs.svg?v=1'],
+    ['TBS6909-X DVB-S2X', 'TBS', ['dvbs', 'dvbs2'],
+      'TurboSight TBS 6909x', 'DVB-S/S2/S2X', '/tuner-tbs.svg?v=1'],
+    ['TBS 6909 DVB-S/S2', 'TurboSight', ['dvbs2'],
+      'TurboSight TBS 6909', 'DVB-S/S2', '/tuner-tbs.svg?v=1'],
+    ['TurboSight TBS 6504 DVB-S/S2/S2X/T/T2/C/C2/ISDB-T', 'TurboSight', [],
+      'TurboSight TBS 6504', 'DVB-S/S2/S2X/T/T2/C/C2 \u00b7 ISDB-T', '/tuner-tbs.svg?v=1'],
+    ['Hauppauge WinTV-QuadHD-DVB (Silicon Labs Si2168)', 'Hauppauge', [],
+      'Hauppauge WinTV-quadHD', 'DVB-T/T2/C', '/tuner-hauppauge.svg?v=1'],
+    ['WinTV-quadHD (ATSC)', 'Hauppauge', ['atsc'],
+      'Hauppauge WinTV-quadHD', 'ATSC', '/tuner-hauppauge.svg?v=1'],
+    ['Example NX1', 'Example', ['dvbs2'],
+      'Example NX1', 'DVB-S/S2', null],
+  ];
+  for (const [model, manufacturer, delivery_systems, name, capability, icon] of samples) {
+    f.card = {...f.card, model, manufacturer, delivery_systems};
+    await f.controller.synchronize();
+    const row = f.body.querySelector('[data-card-id="card-a"]');
+    const hardware = row.querySelector('[data-label="Hardware"]');
+    assert.equal(hardware.textContent, name, model);
+    assert.equal(row.querySelector('[data-label="Capability"]').textContent, capability, model);
+    const image = hardware.querySelector('img');
+    assert.equal(image?.getAttribute('src') || null, icon, model);
+    assert.equal(f.body.firstChild.nextSibling.firstChild.colSpan, 7);
+  }
+});
+
+test('inventory feedback keeps live and stale states without a refresh timestamp', async t => {
+  const f = await fixture(t);
+  const notice = f.id('dvbCardsNotice');
+  f.controller.setLiveState({state:'live'});
+  assert.equal(notice.textContent,'Live updates');
+  f.respond = path => path.startsWith('/api/v1/dvb-cards?')
+    ? {items:[f.card], total:1, stale:true, refresh_error:'Inventory unavailable', refreshed_at:'2026-10-24T00:00:00Z'}
+    : undefined;
+  await f.controller.synchronize();
+  assert.equal(notice.textContent,'Stale inventory');
+  assert.equal(f.id('dvbCardsError').textContent,'Inventory unavailable');
+  assert.equal(f.id('dvbCardsError').hidden,false);
+});
+
 for (const role of ['Operator','Viewer']) test(`${role}: cards hide management but retain Details and cached GET refresh`, async t => {
   const f = await fixture(t,{canManage:() => false,canControl:() => role === 'Operator'});
   for (const key of ['settings','restart']) {assert.equal(f.action(key).hidden,true);assert.equal(f.action(key).disabled,true);}

@@ -24,13 +24,14 @@ import (
 )
 
 const (
-	stateVersion   = 2
-	argonTime      = 2
-	argonMemoryKiB = 64 * 1024
-	argonThreads   = 1
-	argonKeyLen    = 32
-	maxStateBytes  = 32 * 1024
-	maxUsers       = 64
+	stateVersion     = 2
+	MaxPasswordBytes = 1024
+	argonTime        = 2
+	argonMemoryKiB   = 64 * 1024
+	argonThreads     = 1
+	argonKeyLen      = 32
+	maxStateBytes    = 32 * 1024
+	maxUsers         = 64
 )
 
 var (
@@ -299,7 +300,7 @@ func randomSalt() ([]byte, error) {
 func encode(b []byte) string { return base64.RawStdEncoding.EncodeToString(b) }
 
 func strongPassword(password string) bool {
-	if len(password) < 12 || len(password) > 1024 {
+	if len(password) < 12 || len(password) > MaxPasswordBytes {
 		return false
 	}
 	canonical := strings.ToLower(strings.TrimSpace(password))
@@ -454,8 +455,18 @@ func persistState(configPath string, state authState) error {
 }
 
 func lockState(configPath string) (*os.File, error) {
-	path := StatePath(configPath) + ".lock"
-	fd, err := syscall.Open(path, syscall.O_RDWR|syscall.O_CREAT|syscall.O_NOFOLLOW, 0o600)
+	return lockSecureFile(StatePath(configPath)+".lock", syscall.LOCK_EX, true)
+}
+
+func lockSecureFile(path string, operation int, create bool) (*os.File, error) {
+	flags := syscall.O_RDWR | syscall.O_NOFOLLOW | syscall.O_NONBLOCK | syscall.O_CLOEXEC
+	if create {
+		flags |= syscall.O_CREAT
+	}
+	fd, err := syscall.Open(path, flags, 0o600)
+	if !create && errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, errInvalidState
 	}
@@ -469,9 +480,14 @@ func lockState(configPath string) (*os.File, error) {
 		f.Close()
 		return nil, errInvalidState
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	if err := syscall.Flock(int(f.Fd()), operation); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("lock administrator state: %w", err)
+	}
+	lockedInfo, err := os.Lstat(path)
+	if err != nil || !os.SameFile(info, lockedInfo) || validateSecureInfo(lockedInfo) != nil {
+		f.Close()
+		return nil, errInvalidState
 	}
 	return f, nil
 }

@@ -3,17 +3,18 @@
 
 import { buildOutputURL, parseOutputURL, sanitizeMPEGTSPath, parsePositiveInt } from "./output-builder.js?v=1";
 import { requestJSON as api, formatDuration, confirmAction } from "./ui-common.js?v=18";
-import { createPageNavigation } from "./page-navigation.js?v=21";
+import { createPageNavigation } from "./page-navigation.js?v=22";
 import { createDVBEditor } from "./dvb-editor.js?v=3";
 import { createDVBScan } from "./dvb-scan.js?v=3";
-import { createDVBStreamsController } from "./dvb-streams.js?v=7";
-import { createDVBCardsController } from "./dvb-cards.js?v=24";
+import { createDVBStreamsController } from "./dvb-streams.js?v=8";
+import { createDVBCardsController } from "./dvb-cards.js?v=25";
 import { createPageEventFeed } from "./events.js?v=2";
 import { createAPIManagementController } from "./api-management.js?v=1";
 import { createEPGHealthController } from "./epg-health.js?v=2";
 import {bootstrapAuth, fetchProtected, verifyEventSession, authGeneration, authenticatedUser, onUnauthorized} from './auth.js';
 import {permissionsFor, canAccessPage} from './permissions.js';
 import {createUsersController} from './users.js';
+import { createServerSummary } from "./server-summary.js";
 
 const DEFAULT_DES_KEY = "0102030405060708091011121314";
 const canManage = () => permissionsFor(authenticatedUser()).manage;
@@ -21,31 +22,19 @@ const canControl = () => permissionsFor(authenticatedUser()).control;
 
 const state = {
   streams: [],
-  adapters: [],
   softcams: [],
   logs: [],
   settings: null,
-  lastStatus: null,
-  liveConnected: false,
-  eventState: "connecting",
-  eventPage: "overview",
   certExists: null,
 };
 
 const els = {
-  statusPill: document.getElementById("statusPill"),
   globalActionNotice: document.getElementById("globalActionNotice"),
   menuToggle: document.getElementById("menuToggle"),
   currentPageLabel: document.getElementById("currentPageLabel"),
   navTabs: document.getElementById("navTabs"),
   panels: document.querySelectorAll(".panel"),
-  versionVal: document.getElementById("versionVal"),
-  uptimeVal: document.getElementById("uptimeVal"),
-  streamCountVal: document.getElementById("streamCountVal"),
-  endpointVal: document.getElementById("endpointVal"),
-
   streamsBody: document.getElementById("streamsBody"),
-  overviewAdaptersBody: document.getElementById("overviewAdaptersBody"),
   softcamsBody: document.getElementById("softcamsBody"),
 
   settingsForm: document.getElementById("settingsForm"),
@@ -204,38 +193,6 @@ function metric(value, unit = "") {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? `${value}${unit}` : "Unavailable";
 }
 
-function streamCounts(status) {
-  return `${metric(status.running_streams)} running, ${metric(status.enabled_streams)} enabled, ${metric(status.total_streams)} total`;
-}
-
-function refreshStatusPill() {
-  if (state.eventPage.startsWith("dvb-")) {
-    els.statusPill.textContent = `DVB updates: ${state.eventState}`;
-    els.statusPill.style.borderColor = state.liveConnected ? "#d5d9d0" : "#ca6702";
-    return;
-  }
-  if (!state.lastStatus) {
-    els.statusPill.textContent = "Loading...";
-    return;
-  }
-
-  const liveTag = state.liveConnected ? "live" : "reconnecting";
-  const running = streamCounts(state.lastStatus);
-  const softcams = `${metric(state.lastStatus.online_softcams)} online, ${metric(state.lastStatus.enabled_softcams)} enabled`;
-  els.statusPill.textContent = `${liveTag} - streams ${running} - softcam ${softcams}`;
-  els.statusPill.style.borderColor = state.liveConnected ? "#d5d9d0" : "#ca6702";
-}
-
-function updateOverview(status) {
-  state.lastStatus = status;
-  els.versionVal.textContent = status.version ?? "Unavailable";
-  els.uptimeVal.textContent = metric(status.uptime_seconds) === "Unavailable" ? "Unavailable" : formatDuration(status.uptime_seconds);
-  els.streamCountVal.textContent = streamCounts(status);
-  els.endpointVal.textContent = status.control_endpoint ?? "Unavailable";
-  document.getElementById('managementAddress').textContent = `${location.origin} · Configured HTTP: ${status.control_endpoint ?? 'Unavailable'}`;
-  refreshStatusPill();
-}
-
 function runtimeLabel(runtime) {
   if (!runtime || !runtime.state) {
     return "Unavailable";
@@ -330,27 +287,6 @@ function renderStreams() {
 
     els.streamsBody.append(fragment);
     if (previousURL?.focus) row.querySelector(`.${previousURL.focus} summary`)?.focus({ preventScroll: true });
-  }
-}
-
-function renderAdapters() {
-  const runtimeAdapters = state.adapters.filter((item) => item.type !== "dvb");
-
-  els.overviewAdaptersBody.innerHTML = "";
-  if (!runtimeAdapters.length) {
-    const row = document.createElement("tr");
-    row.innerHTML = '<td colspan="4">No runtime adapters detected.</td>';
-    els.overviewAdaptersBody.append(row);
-  } else {
-    for (const adapter of runtimeAdapters) {
-      const row = document.createElement("tr");
-      for (const value of [adapter.id, adapter.type, adapter.description, adapter.status]) {
-        const cell = document.createElement("td");
-        cell.textContent = value ?? "-";
-        row.append(cell);
-      }
-      els.overviewAdaptersBody.append(row);
-    }
   }
 }
 
@@ -764,10 +700,6 @@ function applySnapshot(snapshot) {
   renderSoftcams();
   populateStreamSoftcamOptions();
 
-  if (snapshot.status) {
-    updateOverview(snapshot.status);
-  }
-
   if (canManage() && snapshot.logs && snapshot.logs.length) {
     renderLogs(snapshot.logs);
   }
@@ -777,7 +709,7 @@ async function controlStream(id, action) {
   if (!canControl()) return;
   try {
     await api(`/api/v1/streams/${id}/${action}`, { method: "POST" });
-    await Promise.all([refreshStreamsAndStatus(), loadLogs()]);
+    await Promise.all([refreshStreams(), loadLogs()]);
   } catch (error) {
     showError(error);
   }
@@ -791,7 +723,7 @@ async function deleteStream(id) {
 
   try {
     await api(`/api/v1/streams/${id}`, { method: "DELETE" });
-    await Promise.all([refreshStreamsAndStatus(), loadLogs()]);
+    await Promise.all([refreshStreams(), loadLogs()]);
   } catch (error) {
     showError(error);
   }
@@ -856,27 +788,16 @@ async function deleteSoftcam(id) {
 
   try {
     await api(`/api/v1/softcams/${id}`, { method: "DELETE" });
-    await Promise.all([loadSoftcams(), refreshStreamsAndStatus(), loadLogs()]);
+    await Promise.all([loadSoftcams(), refreshStreams(), loadLogs()]);
   } catch (error) {
     showError(error);
   }
 }
 
-async function refreshStreamsAndStatus() {
-  const [statusData, streamsData] = await Promise.all([
-    api("/api/v1/status"),
-    api("/api/v1/streams?scope=external"),
-  ]);
-
+async function refreshStreams() {
+  const streamsData = await api("/api/v1/streams?scope=external");
   state.streams = streamsData.streams || [];
-  updateOverview(statusData);
   renderStreams();
-}
-
-async function loadAdapters() {
-  const data = await api("/api/v1/adapters");
-  state.adapters = data.adapters || [];
-  renderAdapters();
 }
 
 async function loadSoftcams() {
@@ -906,8 +827,7 @@ async function loadLogs() {
 async function bootstrap() {
   try {
     await Promise.all([
-      refreshStreamsAndStatus(),
-      loadAdapters(),
+      refreshStreams(),
       loadSoftcams(),
       loadSettings(),
       loadLogs(),
@@ -1004,7 +924,7 @@ els.streamForm.addEventListener("submit", async (event) => {
   }
   if (isCurrent()) els.streamDialog.close();
   try {
-    await Promise.all([refreshStreamsAndStatus(), loadLogs()]);
+    await Promise.all([refreshStreams(), loadLogs()]);
   } catch (error) {
     showError(new Error(`"${payload.name}" saved; refresh failed: ${error.message}`));
   }
@@ -1063,7 +983,7 @@ els.softcamForm.addEventListener("submit", async (event) => {
     : `"${payload.name}" saved. Runtime connection status is reported separately.`);
   if (isCurrent()) els.softcamDialog.close();
   try {
-    await Promise.all([loadSoftcams(), refreshStreamsAndStatus(), loadLogs()]);
+    await Promise.all([loadSoftcams(), refreshStreams(), loadLogs()]);
   } catch (error) {
     showError(new Error(`"${payload.name}" saved; refresh failed: ${error.message}`));
   }
@@ -1117,7 +1037,7 @@ els.settingsForm.addEventListener("submit", async (event) => {
   try {
     await Promise.all([
       loadSettings(() => isCurrentAction(action), {general: draftRevision}),
-      loadLogs(), refreshStreamsAndStatus(),
+      loadLogs(), refreshStreams(),
     ]);
     if (!isCurrentAction(action)) return;
     showSettingsNotice("ok", "Settings saved.");
@@ -1168,7 +1088,7 @@ async function saveSettingsSection(form, notice, label, section, payload) {
   try {
     await Promise.all([
       loadSettings(() => isCurrentAction(action), {[section]: draftRevision}),
-      loadLogs(), refreshStreamsAndStatus(),
+      loadLogs(), refreshStreams(),
     ]);
     if (!isCurrentAction(action)) return;
     const draftHint = draftRevision === settingsDrafts()[section] ? "" : " Newer edits remain unsaved.";
@@ -1408,6 +1328,7 @@ const dvbCardsController = createDVBCardsController({requestJSON: api, confirmAc
 const apiManagementController = createAPIManagementController({requestJSON: api, confirmAction});
 const usersController = createUsersController({root:document.querySelector('[data-panel="users"]'), request:api,
   confirmAction, currentUser:authenticatedUser, onSessionRevoked:onUnauthorized});
+const serverSummary = createServerSummary({root: document.getElementById("serverSummary"), requestJSON: api});
 const eventFeed = createPageEventFeed({
   checkAuth: verifyEventSession,
   controllers: {
@@ -1423,11 +1344,6 @@ const eventFeed = createPageEventFeed({
   },
   onSnapshot: applySnapshot,
   onError: showError,
-  onState(info) {
-    state.eventState = info.state;
-    state.liveConnected = info.state === 'live';
-    refreshStatusPill();
-  },
 });
 const epgHealthController = createEPGHealthController({els: {
   notice: document.getElementById("epgHealthNotice"), refresh: document.getElementById("epgHealthRefresh"),
@@ -1451,9 +1367,7 @@ const pageNavigation = createPageNavigation({
   },
   onError: showError,
   onChange(name) {
-    state.eventPage = name;
     eventFeed.select(name);
-    refreshStatusPill();
     els.currentPageLabel.textContent = els.navTabs.querySelector(`[data-tab="${name}"]`).textContent;
     setMenuOpen(false);
     for (const [page, ids] of Object.entries({
@@ -1477,33 +1391,27 @@ document.addEventListener("click", (event) => {
 });
 
 window.addEventListener("beforeunload", () => {
+  serverSummary.stop();
   pageNavigation.stop();
   eventFeed.stop();
 });
 
 function clearManagementView() {
+  serverSummary.stop();
   pageNavigation.stop();
   eventFeed.stop();
   usersController.clear();
   state.streams = [];
-  state.adapters = [];
   state.softcams = [];
   state.logs = [];
   state.settings = null;
-  state.lastStatus = null;
-  state.liveConnected = false;
-  for (const id of ['streamsBody','overviewAdaptersBody','softcamsBody','logsBox',
+  for (const id of ['streamsBody','softcamsBody','logsBox',
     'dvbStreamTableBody','dvbCardsTableBody','apiTokensBody','epgHealthOutput']) {
     const target = document.getElementById(id);
     if (target) target.textContent = '';
   }
-  for (const id of ['versionVal','uptimeVal','streamCountVal','endpointVal']) {
-    const target = document.getElementById(id);
-    if (target) target.textContent = '-';
-  }
   document.querySelectorAll('#dashboard input[type="password"], #apiTokenSecret, #apiTryToken, #certUploadForm [name="key"]').forEach(field => {field.value = '';});
   document.querySelectorAll('#dashboard .notice').forEach(notice => {notice.hidden = true; notice.textContent = '';});
-  els.statusPill.textContent = 'Loading...';
   clearActionError();
   const account = document.getElementById('currentUserLabel');
   if (account) account.textContent = '';
@@ -1517,9 +1425,10 @@ void bootstrapAuth({
       button.disabled = button.hidden;
     }
     els.addStreamBtn.hidden = !canManage();
-    document.getElementById('currentUserLabel').textContent = `${user.username} / ${user.role[0].toUpperCase()}${user.role.slice(1)}`;
+    document.getElementById('currentUserLabel').textContent = user.username;
     document.getElementById('accountUsername').textContent = user.username;
     document.getElementById('accountRole').textContent = user.role[0].toUpperCase() + user.role.slice(1);
+    serverSummary.start();
     pageNavigation.start();
     void bootstrap();
   },

@@ -208,7 +208,6 @@ export async function bootstrapAuth({document: doc = globalThis.document,onAuthe
   passwordVisible(false);
   const origin = doc.defaultView?.location?.origin || globalThis.location?.origin || '';
   node('authManagementAddress').textContent = origin;
-  node('managementAddress').textContent = origin;
   bindForms();
   try {
     const response = await fetch('/api/v1/auth/session',{cache:'no-store'});

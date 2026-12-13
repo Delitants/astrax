@@ -5,7 +5,7 @@ package model
 
 import "time"
 
-const DefaultVersion = "0.1.0-dev"
+const DefaultVersion = "0.1.3"
 
 type Stream struct {
 	ID                 string                 `json:"id"`

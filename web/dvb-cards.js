@@ -4,9 +4,14 @@
 const statuses = ["available", "active", "busy_external", "error", "offline", "disabled"];
 const systems = ["dvbs", "dvbs2", "dvbc", "dvbt", "dvbt2", "atsc", "isdbt"];
 const systemAliases = {"dvb-s": "dvbs", "dvb-s2": "dvbs2", "dvb-c": "dvbc", "dvb-t": "dvbt", "dvb-t2": "dvbt2", "isdb-t": "isdbt"};
+const systemLabels = {dvbs:"DVB-S", dvbs2:"DVB-S2", dvbc:"DVB-C", dvbt:"DVB-T", dvbt2:"DVB-T2", atsc:"ATSC", isdbt:"ISDB-T"};
+const satellite = ["dvbs", "dvbs2", "dvbs2x"];
+const multistandard = [...satellite, "dvbt", "dvbt2", "dvbc", "dvbc2", "isdbt"];
+// Rated board capabilities are display-only; the filter and tuner still use the Linux delivery systems.
+const ratedTBSSystems = new Map([["6916", satellite], ["6909x", satellite], ["6504", multistandard], ["6590", multistandard]]);
+const dvbCapabilityOrder = {dvbs:"S", dvbs2:"S2", dvbs2x:"S2X", dvbt:"T", dvbt2:"T2", dvbc:"C", dvbc2:"C2"};
 const sharedRFWarning = "Shared RF or Unicable equipment may briefly disrupt other adapters.";
 const statusLabels = { available: "Available", active: "Active", busy_external: "Externally busy", error: "Error", offline: "Offline", disabled: "Disabled" };
-const snapshotLabel = "Inventory snapshot; automatic updates are not yet connected.";
 const shown = value => value === null || value === undefined || value === "" ? "unavailable" : String(value);
 const structured = value => value == null ? "unavailable" : JSON.stringify(value, null, 2);
 const numberUnit = (value, divisor, unit) => Number.isFinite(value) ? `${value / divisor} ${unit}` : "unavailable";
@@ -19,6 +24,46 @@ const restartPending = record => record && record.phase !== "rejected" && (!reco
 const definiteRejection = reason => reason?.status >= 400 && reason.status < 500 && ![408, 499].includes(reason.status);
 const cardPath = id => `/api/v1/dvb-cards/${encodeURIComponent(id)}`;
 const cardLabel = card => [card.address, card.config?.alias].filter(Boolean).join(" / ") || card.id;
+
+function boardIdentity(card) {
+  const model = typeof card.model === "string" ? card.model.trim() : "";
+  const vendor = typeof card.manufacturer === "string" ? card.manufacturer.trim() : "";
+  const tbsVendor = /^(TBS|Turbo\s?Sight)$/i.test(vendor);
+  const tbsName = /^(?:(?:Turbo\s?Sight)\s+)?TBS(?:\b|\d)/i.test(model);
+  if (tbsVendor || tbsName) {
+    const match = /^(?:(?:Turbo\s?Sight)\s+)?TBS[ -]*(\d{4})(?:-?([a-z]+[0-9]*))?\b/i.exec(model)
+      || (tbsVendor ? /^(\d{4})(?:-?([a-z]+[0-9]*))?\b/i.exec(model) : null);
+    if (match) {
+      const product = match[1] + (match[2] || "").toLowerCase();
+      return {name: `TurboSight TBS ${product}`, icon: "/tuner-tbs.svg?v=1", systems: ratedTBSSystems.get(product)};
+    }
+  }
+  const concise = model.replace(/\s+(?:\([^()]*\b(?:DVB|ATSC|ISDB)[^()]*\)|(?:DVB-|ATSC\b|ISDB-).*)$/i, "");
+  const quadHD = /^(?:Hauppauge\s+)?WinTV[- ]?quadHD\b/i.test(concise);
+  const hauppauge = quadHD || /^Hauppauge(?:\s|$)/i.test(concise) || /^Hauppauge$/i.test(vendor);
+  if (quadHD) {
+    const systems = /\bWinTV[- ]?quadHD[- ]DVB\b/i.test(model) ? ["dvbt", "dvbt2", "dvbc"] : undefined;
+    return {name:"Hauppauge WinTV-quadHD", icon:"/tuner-hauppauge.svg?v=1", systems};
+  }
+  const knownVendor = !/^(unknown|unavailable)?$/i.test(vendor) ? vendor : "";
+  const name = !concise || /^(unknown frontend|unknown|unavailable)$/i.test(concise)
+    ? knownVendor ? `${knownVendor} (model unknown)` : "Unknown frontend"
+    : knownVendor && !concise.toLowerCase().startsWith(knownVendor.toLowerCase() + " ") && concise.toLowerCase() !== knownVendor.toLowerCase()
+      ? `${knownVendor} ${concise}` : concise;
+  return {name, icon: hauppauge ? "/tuner-hauppauge.svg?v=1" : tbsVendor || tbsName ? "/tuner-tbs.svg?v=1" : ""};
+}
+
+function capabilityLabel(card, board) {
+  const reported = Array.isArray(card.delivery_systems) ? card.delivery_systems : [];
+  const available = new Set([...reported.filter(value => typeof value === "string").map(value => value.toLowerCase().replaceAll("-", "")),
+    ...(board.systems || [])]);
+  if (available.has("dvbs2") || available.has("dvbs2x")) available.add("dvbs");
+  if (available.has("dvbs2x")) available.add("dvbs2");
+  if (available.has("dvbt2")) available.add("dvbt");
+  const dvb = Object.entries(dvbCapabilityOrder).filter(([system]) => available.has(system)).map(([, mode]) => mode);
+  return [dvb.length ? "DVB-" + dvb.join("/") : "", available.has("atsc") ? "ATSC" : "",
+    available.has("isdbt") ? "ISDB-T" : ""].filter(Boolean).join(" \u00b7 ") || "Unavailable";
+}
 
 function restartBlock(card) {
   if (card?.status === "busy_external") return "Owned by another process";
@@ -66,6 +111,8 @@ export function createDVBCardsController({ requestJSON, root = document, window 
   const refreshButton = find("refreshDVBCardsBtn");
   const prev = find("dvbCardsPrev"), next = find("dvbCardsNext");
   const pageInfo = find("dvbCardsPageInfo");
+  const filters = find("dvbCardsFilters"), filterToggle = find("dvbCardsFilterToggle");
+  const filterCount = find("dvbCardsFilterCount"), clearFilters = find("dvbCardsClearFilters");
   const unknownPageInfo = pageInfo?.textContent || "Page - of -";
   const controls = { q: find("dvbCardsSearch"), delivery_system: find("dvbCardsDelivery"), model: find("dvbCardsModel"),
     status: find("dvbCardsStatus"), sort: find("dvbCardsSort"), limit: find("dvbCardsLimit") };
@@ -430,28 +477,50 @@ export function createDVBCardsController({ requestJSON, root = document, window 
     return suffix;
   }
 
-  function options(select, values, selected, allLabel) {
-    if (!select) return;
-    const entries = [...new Set([...values, ...(selected ? [selected] : [])])];
-    const pairs = allLabel ? [["", allLabel], ...entries.map(value => [value, statusLabels[value] || value])] : entries.map(value => [String(value), String(value)]);
+  function facetOptions(values, selected, allLabel, label) {
+    const entries = [...new Set([...values, selected].filter(value => typeof value === "string" && value))];
+    return [["", allLabel], ...entries.map(value => [value, label(value)])];
+  }
+
+  function choices(group, pairs, selected) {
     const signature = JSON.stringify(pairs);
-    if (select.dataset.options !== signature) {
-      select.replaceChildren(...pairs.map(([value, label]) => {
-        const option = node("option", label); option.value = value; return option;
+    const focused = group.contains(doc.activeElement) ? doc.activeElement.dataset.cardChoice : undefined;
+    if (group.dataset.options !== signature) {
+      group.replaceChildren(...pairs.map(([value, label]) => {
+        const option = node("button", label, "secondary dvb-card-chip");
+        option.type = "button"; option.dataset.cardChoice = value;
+        if (group === controls.status && value) option.dataset.dvbTone = value;
+        return option;
       }));
-      select.dataset.options = signature;
+      group.dataset.options = signature;
     }
-    select.value = String(selected);
+    let restoreFocus;
+    for (const option of group.children) {
+      option.disabled = !active;
+      option.setAttribute("aria-pressed", String(option.dataset.cardChoice === String(selected)));
+      if (option.dataset.cardChoice === focused) restoreFocus = option;
+    }
+    if (active && focused !== undefined && !group.contains(doc.activeElement)) (restoreFocus || group.firstChild)?.focus({preventScroll:true});
+  }
+
+  function showFilters(open) {
+    filters.hidden = !open;
+    filterToggle.setAttribute("aria-expanded", String(open));
   }
 
   function syncControls(facets = lastPage?.facets) {
-    options(controls.status, statuses, query.status, "All statuses");
-    options(controls.delivery_system, facets?.delivery_systems || systems, query.delivery_system, "All systems");
-    options(controls.model, facets?.models || [], query.model, "All models");
-    options(controls.limit, [50, 100, 200], query.limit);
-    controls.q.value = query.q;
-    controls.sort.value = query.sort;
-    Object.values(controls).forEach(control => { if (control) control.disabled = !active; });
+    choices(controls.status, facetOptions(statuses, query.status, "All statuses", value => statusLabels[value]), query.status);
+    choices(controls.delivery_system, facetOptions(facets?.delivery_systems || systems, query.delivery_system,
+      "All systems", value => systemLabels[value] || value), query.delivery_system);
+    choices(controls.model, facetOptions(facets?.models || [], query.model, "All models", value => boardIdentity({model:value}).name), query.model);
+    choices(controls.sort, [["address", "Card number"], ["type", "Type, then number"]], query.sort);
+    choices(controls.limit, [["50", "50"], ["100", "100"], ["200", "200"]], query.limit);
+    if (controls.q.value !== query.q) controls.q.value = query.q;
+    controls.q.disabled = filterToggle.disabled = !active;
+    const count = [query.status, query.delivery_system, query.model].filter(Boolean).length;
+    setText(filterCount, String(count)); filterCount.hidden = !count;
+    filterToggle.setAttribute("aria-label", count ? `Filters, ${count} active` : "Filters");
+    clearFilters.disabled = !active || !count && !query.q;
     setText(refreshButton, canManage() ? "Refresh" : "Refresh view");
     refreshButton.disabled = !active || refreshPending;
     const pages = total === null ? null : Math.max(1, Math.ceil(total / query.limit));
@@ -463,32 +532,34 @@ export function createDVBCardsController({ requestJSON, root = document, window 
   function feedback(page = lastPage) {
     const failure = [...new Set([loadFailure, localFailure, page?.refresh_error].filter(Boolean))].join("\n");
     const stale = !!failure || !!page?.stale;
-    const timestamp = page?.refreshed_at;
-    const validTime = typeof timestamp === "string" && !timestamp.startsWith("0001-") && Number.isFinite(Date.parse(timestamp));
-    const timing = validTime ? `Last refreshed: ${timestamp}.` : "Inventory never read (no refresh time).";
-    const result = refreshPending ? canManage() ? "Refreshing hardware inventory..." : "Refreshing cached inventory view..."
-      : stale ? "Stale inventory." : refreshSuccess ? "Refresh successful." : "";
-    setText(notice, `${result} ${timing} ${liveState === 'live' ? dirty || request ? 'Syncing card status; latest completed inventory snapshot shown.' : 'Live updates connected.' : `${liveState}; snapshot is not live. ${snapshotLabel}`} ${liveReason}`.trim());
-    notice.hidden = false;
-    notice.className = `notice ${stale ? "err" : ""}`.trim();
+    const state = refreshPending ? "refreshing" : stale ? "stale" : liveState === "live" && !dirty && !request ? "live" : "snapshot";
+    const labels = {refreshing:"Refreshing", stale:"Stale inventory", live:"Live updates", snapshot:"Inventory snapshot"};
+    setText(notice, labels[state]); notice.dataset.sync = state;
+    const detail = state === "live" ? "Automatic card updates connected."
+      : state === "snapshot" ? `Showing the latest completed inventory, not live updates. ${liveReason}`.trim() : labels[state];
+    notice.setAttribute("title", refreshSuccess && !stale && !refreshPending ? "Refresh successful. " + detail : detail);
     error.hidden = !failure;
     setText(error, failure);
   }
 
   function makeRow(card) {
     const main = node("tr"); main.dataset.cardId = card.id;
-    const cells = ["Card", "Hardware", "Status/owner", "Transport/usage", "Signal", "Actions"].map(label => {
+    const cells = ["Card", "Hardware", "Capability", "Status/owner", "Transport/usage", "Signal", "Actions"].map(label => {
       const cell = node("td"); cell.dataset.label = label; return cell;
     });
-    const parts = [2, 3, 2, 2, 3].map((count, i) => Array.from({length: count}, (_, j) => {
+    const parts = [2, 1, 1, 2, 2, 3].map((count, i) => Array.from({length: count}, (_, j) => {
       const part = node("span", "", j ? "dvb-card-secondary" : "dvb-card-primary");
       if (j) cells[i].append("\n");
       cells[i].append(part); return part;
     }));
+    const identity = node("span", undefined, "dvb-card-identity");
+    const icon = node("img", undefined, "dvb-card-icon");
+    icon.setAttribute("alt", ""); icon.setAttribute("decoding", "async"); icon.hidden = true;
+    identity.append(icon, parts[1][0]); cells[1].append(identity);
     main.append(...cells);
     const detail = node("tr"); detail.className = "dvb-card-details";
     detail.id = `dvb-card-detail-${++rowSequence}`; detail.hidden = true;
-    const detailCell = node("td"); detailCell.colSpan = 6;
+    const detailCell = node("td"); detailCell.colSpan = cells.length;
     const explanation = node("p", `Application state is scheduler acceptance, not successful tuning. Settings save desired configuration; Restart targets this card. ${sharedRFWarning}`, "hint");
     const raw = node("details", undefined, "dvb-card-raw");
     const list = node("dl"); raw.append(node("summary", "All technical details and configuration"), list);
@@ -498,34 +569,40 @@ export function createDVBCardsController({ requestJSON, root = document, window 
     const button = node("button", "Details"); button.type = "button";
     button.dataset.cardDetails = card.id;
     button.setAttribute("aria-expanded", "false"); button.setAttribute("aria-controls", detail.id);
-    cells[5].className = "dvb-card-actions";
+    cells[6].className = "dvb-card-actions";
     const actions = {};
     for (const [key, name] of [["settings", "Settings"], ["restart", "Restart"], ["progress", "Restart progress"]]) {
       const action = node("button", name); action.type = "button"; action.disabled = true;
       action.dataset.cardAction = key; action.dataset.cardId = card.id; actions[key] = action;
-      if (key === "settings") cells[5].append(action, button);
+      if (key === "settings") cells[6].append(action, button);
       else {action.setAttribute("aria-describedby", `${detail.id}-actions`); restartSection.append(action);}
     }
     const hint = node("small", "", "hint"); hint.id = `${detail.id}-actions`;
     restartSection.insertBefore(hint, actions.restart);
-    return {main, detail, cells, parts, list, restartTitle, restartSection, fields: new Map(), card: null, hint, ...actions};
+    return {main, detail, cells, parts, icon, list, restartTitle, restartSection, fields: new Map(), card: null, hint, ...actions};
   }
 
   function patchRow(row, card) {
     const owner = [card.owner_command, card.owner_pid ? `PID ${card.owner_pid}` : ""].filter(Boolean).join(" / ");
     const signal = signalText(card.signal).split("\n");
+    const board = boardIdentity(card);
+    if (board.icon && row.icon.getAttribute("src") !== board.icon) row.icon.setAttribute("src", board.icon);
+    else if (!board.icon && row.icon.getAttribute("src")) row.icon.removeAttribute("src");
+    row.icon.hidden = !board.icon;
     const values = [
       [shown(card.address), card.config?.alias || ""],
-      [shown(card.model), `${shown(card.manufacturer)} / ${shown(card.frontend_type)}`, (card.delivery_systems || []).join(" / ")],
+      [board.name],
+      [capabilityLabel(card, board)],
       [statusLabels[card.status] || shown(card.status), owner || (card.status === "busy_external" ? "Owner unidentified" : "")],
       [transportText(card.current_transport).replaceAll("\n", " / "), `${shown(card.active_sessions)} sessions / ${shown(card.active_streams)} streams`],
       [signal[0], signal.slice(1, 3).join(" / "), signal.slice(3).join(" / ")],
     ];
     values.forEach((value, i) => value.forEach((text, j) => setText(row.parts[i][j], text)));
-    if (row.cells[2].dataset.status !== card.status) row.cells[2].dataset.status = card.status;
+    if (row.cells[3].dataset.dvbTone !== card.status) row.cells[3].dataset.dvbTone = card.status;
     setText(row.restartTitle, `Restart ${cardLabel(card)}`);
     const fields = {
       device_key: shown(card.device_key), device_path: shown(card.device_path), sysfs_path: shown(card.sysfs_path),
+      "Reported model": shown(card.model), Manufacturer: shown(card.manufacturer),
       capabilities: structured({frontend_type: card.frontend_type, delivery_systems: card.delivery_systems}),
       rf_defaults: structured(card.config?.rf_defaults), advanced: structured(card.config?.advanced),
       "Desired configuration": structured(card.config), "Application (desired / applied)": structured(card.application),
@@ -616,12 +693,11 @@ export function createDVBCardsController({ requestJSON, root = document, window 
     clearTimeout(searchTimer); searchTimer = undefined;
   }
 
-  function changed(key, value, delay = 0) {
+  function changeQuery(values, delay = 0) {
     if (!active) return;
     cancelSearch(); clearTimeout(eventTimer); eventTimer = undefined;
     invalidateLoad();
-    query[key] = key === "limit" ? Number(value) : value;
-    query.page = 1; writeQuery(); syncControls();
+    Object.assign(query, values, {page:1}); writeQuery(); syncControls();
     if (delay) searchTimer = setTimeout(() => { searchTimer = undefined; void resync(); }, delay);
     else void resync();
   }
@@ -662,8 +738,22 @@ export function createDVBCardsController({ requestJSON, root = document, window 
     syncControls(); feedback(); settingsEnabled();
     for (const row of rows.values()) syncActions(row);
     if (wasActive) return pendingLoad || Promise.resolve();
-    listen(controls.q, "input", () => changed("q", controls.q.value, 250));
-    for (const key of ["delivery_system", "model", "status", "sort", "limit"]) listen(controls[key], "change", () => changed(key, controls[key].value));
+    listen(controls.q, "input", () => changeQuery({q:controls.q.value}, 250));
+    for (const key of ["delivery_system", "model", "status", "sort", "limit"]) listen(controls[key], "click", event => {
+      const option = event.target.closest("button[data-card-choice]");
+      if (!option || option.disabled || !controls[key].contains(option)) return;
+      const value = key === "limit" ? Number(option.dataset.cardChoice) : option.dataset.cardChoice;
+      if (query[key] !== value) changeQuery({[key]:value});
+    });
+    listen(filterToggle, "click", () => showFilters(filters.hidden));
+    listen(filters, "keydown", event => {
+      if (event.key !== "Escape") return;
+      event.preventDefault(); showFilters(false); filterToggle.focus({preventScroll:true});
+    });
+    listen(clearFilters, "click", () => {
+      changeQuery({q:"",status:"",delivery_system:"",model:""});
+      filterToggle.focus({preventScroll:true});
+    });
     listen(refreshButton, "click", () => { void refresh(); });
     for (const [button, offset] of [[prev, -1], [next, 1]]) listen(button, "click", () => {
       cancelSearch(); query.page = Math.max(1, query.page + offset); syncControls(); void resync();
@@ -707,7 +797,7 @@ export function createDVBCardsController({ requestJSON, root = document, window 
     }
     cancelSearch(); clearTimeout(eventTimer); eventTimer = undefined;
     invalidateLoad(); refreshRequest?.abort(); refreshRequest = undefined; refreshPending = false;
-    handlers.splice(0).forEach(remove => remove()); syncControls();
+    handlers.splice(0).forEach(remove => remove()); showFilters(false); syncControls();
     for (const row of rows.values()) syncActions(row);
   }
 

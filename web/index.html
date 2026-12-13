@@ -6,17 +6,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AstraX</title>
-    <link rel="stylesheet" href="/app.css?v=29" />
-    <link rel="stylesheet" href="/dvb-management.css?v=29" />
+    <link rel="stylesheet" href="/app.css?v=35" />
+    <link rel="stylesheet" href="/dvb-management.css?v=31" />
     <link rel="stylesheet" href="/api-management.css?v=2" />
-    <link rel="stylesheet" href="/users.css?v=1" />
+    <link rel="stylesheet" href="/users.css?v=2" />
   </head>
   <body>
     <div class="orb orb-one"></div>
     <div class="orb orb-two"></div>
 
     <main id="authView" class="auth-shell" aria-labelledby="authTitle">
-      <div class="auth-brand"><span class="auth-mark" aria-hidden="true">AX</span><span>AstraX / Management</span></div>
+      <div class="auth-brand"><img class="brand-dish auth-mark" src="/astrax-dish.png" width="52" height="52" alt="" /><span>AstraX / Management</span></div>
       <section class="auth-card">
         <h1 id="authTitle">Sign in</h1>
         <p id="authLede" class="auth-lede">Manage your streams, DVB cards and settings.</p>
@@ -49,71 +49,52 @@
     <div id="dashboard" hidden>
 
     <header class="topbar">
-      <div>
-        <h1>AstraX</h1>
-        <p class="sub">DVB Streaming Server</p>
+      <div class="dashboard-brand"><img class="brand-dish" src="/astrax-dish.png" width="48" height="48" alt="" /><span>AstraX</span></div>
+      <dl class="server-summary" id="serverSummary" aria-label="Server statistics">
+        <div class="server-stat">
+          <dt>Server resources</dt>
+          <dd id="serverLoad">-</dd>
+          <dd id="serverMemory">-</dd>
+        </div>
+        <div class="server-stat">
+          <dt>Streams</dt>
+          <dd id="serverRunning">-</dd>
+          <dd id="serverStreamCounts">-</dd>
+        </div>
+        <div class="server-stat">
+          <dt>Version / build</dt>
+          <dd id="serverVersion">-</dd>
+          <dd id="serverBuild">-</dd>
+        </div>
+        <div class="server-stat">
+          <dt>Uptime</dt>
+          <dd id="serverUptime">-</dd>
+        </div>
+      </dl>
+      <div class="topbar-actions">
+        <span id="currentUserLabel" class="account-label"></span>
       </div>
-      <div class="topbar-actions"><span class="management-address">Management: <strong id="managementAddress"></strong></span><div class="status-pill" id="statusPill" role="status">Loading...</div><span id="currentUserLabel" class="account-label"></span><button id="logoutButton" type="button" class="secondary">Sign out</button></div>
     </header>
     <p id="globalActionNotice" class="notice global-action-notice" role="status" aria-live="polite" hidden></p>
 
     <main class="layout">
-      <button type="button" id="menuToggle" class="menu-toggle" aria-controls="navTabs" aria-expanded="false">Menu <span id="currentPageLabel">Overview</span></button>
+      <button type="button" id="menuToggle" class="menu-toggle" aria-controls="navTabs" aria-expanded="false">Menu <span id="currentPageLabel">External Streams</span></button>
       <nav class="sidebar" id="navTabs" aria-label="Main navigation">
-        <button type="button" data-tab="overview" class="active">Overview</button>
-        <button type="button" data-tab="streams">External Streams</button>
-        <button type="button" data-tab="dvb-cards">DVB Cards</button>
-        <button type="button" data-tab="dvb-streams">DVB Streams</button>
-        <button type="button" data-tab="softcams">Softcam</button>
-        <button type="button" data-tab="epg">EPG</button>
-        <button type="button" data-tab="api">API</button>
-        <button type="button" data-tab="settings">Settings</button>
-        <button type="button" data-tab="logs">Logs</button>
-        <button type="button" data-tab="users" hidden>Users</button>
-        <button type="button" data-tab="account">My account</button>
+        <button type="button" data-tab="streams" class="active"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#external-streams"/></svg>External Streams</button>
+        <button type="button" data-tab="dvb-cards"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#dvb-cards"/></svg>DVB Cards</button>
+        <button type="button" data-tab="dvb-streams"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#dvb-streams"/></svg>DVB Streams</button>
+        <button type="button" data-tab="softcams"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#softcam"/></svg>Softcam</button>
+        <button type="button" data-tab="epg"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#epg"/></svg>EPG</button>
+        <button type="button" data-tab="api"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#api"/></svg>API</button>
+        <button type="button" data-tab="settings"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#settings"/></svg>Settings</button>
+        <button type="button" data-tab="logs"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#logs"/></svg>Logs</button>
+        <button type="button" data-tab="users" hidden><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#users"/></svg>Users</button>
+        <button type="button" data-tab="account"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#account"/></svg>My account</button>
+        <button id="logoutButton" type="button" class="nav-logout" hidden><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/menu-icons.svg#sign-out"/></svg>Sign out</button>
       </nav>
 
       <section class="content">
-        <article data-panel="overview" class="panel active">
-          <div class="cards">
-            <div class="card">
-              <h3>Version</h3>
-              <p id="versionVal">-</p>
-            </div>
-            <div class="card">
-              <h3>Uptime</h3>
-              <p id="uptimeVal">-</p>
-            </div>
-            <div class="card">
-              <h3>Streams</h3>
-              <p id="streamCountVal">-</p>
-            </div>
-            <div class="card">
-              <h3>Control Endpoint</h3>
-              <p id="endpointVal">-</p>
-            </div>
-          </div>
-
-          <div class="section-head with-gap">
-            <h2>Runtime Adapters</h2>
-          </div>
-          <p id="runtimeTableHint" class="hint">Scroll horizontally if columns are offscreen. Keyboard: focus the table, then use Left/Right keys.</p>
-          <div class="table-wrap" role="region" aria-label="Runtime adapters table" aria-describedby="runtimeTableHint" tabindex="0">
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Type</th>
-                  <th>Description</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="overviewAdaptersBody"></tbody>
-            </table>
-          </div>
-        </article>
-
-        <article data-panel="streams" class="panel">
+        <article data-panel="streams" class="panel active">
           <div class="section-head">
             <h2>External Streams</h2>
             <button id="addStreamBtn">Add External Stream</button>
@@ -144,42 +125,38 @@
         <article data-panel="dvb-cards" class="panel dvb-page" aria-labelledby="dvbCardsTitle">
           <div class="section-head">
             <h2 id="dvbCardsTitle">DVB Cards</h2>
-            <button type="button" id="refreshDVBCardsBtn" disabled aria-describedby="dvbCardsNotice">Refresh</button>
+            <div class="dvb-cards-head-actions">
+              <span id="dvbCardsNotice" class="dvb-card-sync" role="status">Inventory snapshot</span>
+              <button type="button" id="refreshDVBCardsBtn" disabled aria-describedby="dvbCardsNotice">Refresh</button>
+            </div>
           </div>
           <p class="dvb-intro">Hardware inventory, ownership and signal health.</p>
           <div id="dvbCardsSummary" class="cards dvb-cards-summary" aria-label="DVB card summary">
             <div class="card"><h3>Total cards</h3><p>-</p></div>
-            <div class="card"><h3>Available</h3><p>-</p></div>
-            <div class="card"><h3>Active</h3><p>-</p></div>
-            <div class="card"><h3>Externally busy</h3><p>-</p></div>
-            <div class="card"><h3>Error/offline</h3><p>-</p></div>
+            <div class="card" data-dvb-tone="available"><h3>Available</h3><p>-</p></div>
+            <div class="card" data-dvb-tone="active"><h3>Active</h3><p>-</p></div>
+            <div class="card" data-dvb-tone="busy_external"><h3>Externally busy</h3><p>-</p></div>
+            <div class="card" data-dvb-tone="error"><h3>Error/offline</h3><p>-</p></div>
           </div>
-          <p id="dvbCardsNotice" class="notice" role="status" aria-live="polite">Card inventory has not been loaded. Total includes configured offline cards.</p>
           <p id="dvbCardsActionNotice" class="notice" role="status" aria-live="polite" hidden></p>
-          <div class="dvb-toolbar dvb-cards-toolbar" role="group" aria-label="Card filters and sorting">
-            <label for="dvbCardsSearch">Search cards
-              <input id="dvbCardsSearch" type="search" placeholder="Address, alias or model" disabled aria-describedby="dvbCardsNotice" />
-            </label>
-            <label for="dvbCardsStatus">Status
-              <select id="dvbCardsStatus" disabled aria-describedby="dvbCardsNotice"><option value="">All statuses</option></select>
-            </label>
-            <details class="dvb-card-filters">
-              <summary>Filters and sorting</summary>
-              <div class="dvb-toolbar">
-                <label for="dvbCardsDelivery">Delivery system
-                  <select id="dvbCardsDelivery" disabled aria-describedby="dvbCardsNotice"><option value="">All systems</option></select>
-                </label>
-                <label for="dvbCardsModel">Model
-                  <select id="dvbCardsModel" disabled aria-describedby="dvbCardsNotice"><option value="">All models</option></select>
-                </label>
-                <label for="dvbCardsSort">Sort cards
-                  <select id="dvbCardsSort" disabled aria-describedby="dvbCardsNotice">
-                    <option value="address">Address (numeric)</option>
-                    <option value="type">Type, then address (numeric)</option>
-                  </select>
-                </label>
-              </div>
-            </details>
+          <div class="dvb-cards-toolbar" role="group" aria-label="Search and filter cards">
+            <div class="dvb-card-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+              <input id="dvbCardsSearch" type="search" aria-label="Search cards" placeholder="Search cards" title="Search by card number, alias or model" disabled />
+            </div>
+            <button type="button" id="dvbCardsFilterToggle" class="secondary dvb-card-filter-toggle" aria-controls="dvbCardsFilters" aria-expanded="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>
+              Filters <span id="dvbCardsFilterCount" class="dvb-card-filter-count" aria-hidden="true" hidden></span>
+            </button>
+          </div>
+          <div id="dvbCardsFilters" class="dvb-card-filters" hidden>
+            <fieldset><legend>Status</legend><div id="dvbCardsStatus" class="dvb-card-choices"></div></fieldset>
+            <fieldset><legend>Reported delivery system</legend><div id="dvbCardsDelivery" class="dvb-card-choices"></div></fieldset>
+            <fieldset><legend>Model</legend><div id="dvbCardsModel" class="dvb-card-choices"></div></fieldset>
+            <div class="dvb-card-filter-footer">
+              <fieldset><legend>Sort by</legend><div id="dvbCardsSort" class="dvb-card-choices"></div></fieldset>
+              <button id="dvbCardsClearFilters" type="button" class="secondary" disabled>Clear filters</button>
+            </div>
           </div>
           <p id="dvbCardsLoading" class="notice" role="status" aria-live="polite" hidden>Loading card inventory...</p>
           <p id="dvbCardsEmpty" class="notice" role="status" aria-live="polite" hidden>No cards match the current filters.</p>
@@ -189,6 +166,7 @@
               <thead><tr>
                 <th scope="col">Card</th>
                 <th scope="col">Hardware</th>
+                <th scope="col" title="Reported delivery systems and known hardware specifications">Capability</th>
                 <th scope="col">Status/owner</th>
                 <th scope="col">Transport/usage</th>
                 <th scope="col">Signal</th>
@@ -199,11 +177,10 @@
           </div>
           <div class="dvb-pagination" aria-label="DVB card pages">
             <span id="dvbCardsPageInfo" aria-live="polite">Page - of -</span>
-            <label for="dvbCardsLimit">Cards per page
-              <select id="dvbCardsLimit" disabled aria-describedby="dvbCardsNotice">
-                <option value="50">50</option><option value="100" selected>100</option><option value="200">200</option>
-              </select>
-            </label>
+            <div class="dvb-card-page-size">
+              <span id="dvbCardsLimitLabel">Cards per page</span>
+              <div id="dvbCardsLimit" class="dvb-card-choices" role="group" aria-labelledby="dvbCardsLimitLabel"></div>
+            </div>
             <div class="actions">
               <button type="button" id="dvbCardsPrev" disabled>Previous</button>
               <button type="button" id="dvbCardsNext" disabled>Next</button>
@@ -1299,6 +1276,6 @@
       </div>
     </dialog>
     </div>
-    <script type="module" src="/app.js?v=40"></script>
+    <script type="module" src="/app.js?v=43"></script>
   </body>
 </html>

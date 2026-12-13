@@ -296,7 +296,12 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.store.Status())
+	status := s.store.Status()
+	if _, external := externalPrincipal(r); external {
+		writeJSON(w, http.StatusOK, status)
+		return
+	}
+	writeJSON(w, http.StatusOK, managementStatus{Status: status, Build: serverBuild, Resources: readHostResources()})
 }
 
 func (s *Server) handleStreams(w http.ResponseWriter, r *http.Request) {

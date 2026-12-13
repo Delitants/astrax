@@ -1,4 +1,4 @@
-# Install AstraX v0.1.1 on Linux
+# Install AstraX v0.1.3 on Linux
 
 The `.run` installer supports **Ubuntu 24.04 amd64 with systemd only**.
 It performs a clean install; do not use it to replace an existing AstraX
@@ -16,17 +16,17 @@ OpenRC and SysV are not supported by this release.
 
 ## Download and verify
 
-Use the three files from [AstraX v0.1.1](https://github.com/Delitants/astrax/releases/tag/v0.1.1).
+Use the three files from [AstraX v0.1.3](https://github.com/Delitants/astrax/releases/tag/v0.1.3).
 In a new working directory:
 
 ```sh
 set -eu
-base=https://github.com/Delitants/astrax/releases/download/v0.1.1
-curl -fLO "$base/AstraX-ubuntu-24.04-amd64-v0.1.1.run"
-curl -fLO "$base/AstraX-v0.1.1-source-notices.tar.gz"
+base=https://github.com/Delitants/astrax/releases/download/v0.1.3
+curl -fLO "$base/AstraX-ubuntu-24.04-amd64-v0.1.3.run"
+curl -fLO "$base/AstraX-v0.1.3-source-notices.tar.gz"
 curl -fLO "$base/SHA256SUMS.txt"
 sha256sum -c SHA256SUMS.txt
-sh AstraX-ubuntu-24.04-amd64-v0.1.1.run --verify
+sh AstraX-ubuntu-24.04-amd64-v0.1.3.run --verify
 ```
 
 Stop if any download or check fails. Obtain checksums from the trusted release;
@@ -36,13 +36,13 @@ sources. You can inspect the installer without root by extracting it to a
 path that does not already exist:
 
 ```sh
-sh AstraX-ubuntu-24.04-amd64-v0.1.1.run --extract ./astrax-inspect
+sh AstraX-ubuntu-24.04-amd64-v0.1.3.run --extract ./astrax-inspect
 ```
 
 ## Install without starting
 
 ```sh
-sudo sh AstraX-ubuntu-24.04-amd64-v0.1.1.run --install
+sudo sh AstraX-ubuntu-24.04-amd64-v0.1.3.run --install
 ```
 
 Installation creates the non-root `astrax` service account, installs files
@@ -57,7 +57,7 @@ successful clean installation, activate it separately:
 
 ```sh
 sudo systemctl cat astrax.service
-sudo sh AstraX-ubuntu-24.04-amd64-v0.1.1.run --activate
+sudo sh AstraX-ubuntu-24.04-amd64-v0.1.3.run --activate
 sudo systemctl status astrax.service --no-pager
 ```
 
@@ -123,8 +123,6 @@ and undoes only newly added enablement. Before manual maintenance, back up
 `/var/lib/astrax/` and custom service edits; do not delete state or unrelated
 sudoers rules as part of generic cleanup.
 
-The exact v0.1.1 installer passed isolated Linux installation, rollback,
-permissions and repeat-install refusal checks. Installed-host service
-start/boot, privileged ownership-reader execution and live DVB/softcam/media
-validation remain unverified or deferred. Isolated installer checks do not
-establish live host-wide ownership accuracy or production playback behavior.
+See [Management accounts](accounts.md) for offline administrator recovery.
+The installer does not validate systemd boot on your host, live DVB/softcam
+behavior, or playback.

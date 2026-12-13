@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"unsafe"
 
+	"golang.org/x/sys/unix"
+
 	"astrax/internal/model"
 )
 
@@ -241,6 +243,19 @@ func detectDVBAtWithDepsContext(ctx context.Context, devRoot, sysRoot, procRoot 
 			modelName = "Unknown frontend"
 		}
 		frontendType, deliverySystems := effectiveFrontendCapabilities(modelName, inspection.frontendType, inspection.deliverySystems)
+		manufacturer := candidate.manufacturer
+		missingModel := strings.EqualFold(modelName, "Unknown frontend")
+		if missingModel || manufacturer == "" {
+			// Use PCI information for the label only. It must not change tuner admission.
+			if board, ok := readFrontendPCIBoard(candidate, sysRoot); ok {
+				if missingModel {
+					modelName = board.model
+				}
+				if manufacturer == "" {
+					manufacturer = board.manufacturer
+				}
+			}
+		}
 
 		address := fmt.Sprintf("%d.%d", candidate.node.adapter, candidate.node.frontend)
 		card := model.DVBCard{
@@ -251,7 +266,7 @@ func detectDVBAtWithDepsContext(ctx context.Context, devRoot, sysRoot, procRoot 
 			Frontend:        candidate.node.frontend,
 			FrontendType:    frontendType,
 			DeliverySystems: deliverySystems,
-			Manufacturer:    candidate.manufacturer,
+			Manufacturer:    manufacturer,
 			Model:           modelName,
 			SysfsPath:       candidate.physicalPath,
 			DevicePath:      candidate.node.path,
@@ -284,6 +299,20 @@ func detectDVBAtWithDepsContext(ctx context.Context, devRoot, sysRoot, procRoot 
 		return nil, err
 	}
 	return cards, nil
+}
+
+func readFrontendPCIBoard(candidate identityCandidate, sysRoot string) (pciBoardIdentity, bool) {
+	info, err := os.Stat(candidate.node.path)
+	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+		return pciBoardIdentity{}, false
+	}
+	device, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return pciBoardIdentity{}, false
+	}
+	rdev := uint64(device.Rdev)
+	number := fmt.Sprintf("%d:%d", unix.Major(rdev), unix.Minor(rdev))
+	return pciFrontendBoardAt(sysRoot, number, candidate.physicalPath)
 }
 
 func collectFrontendNodesAt(devRoot string) []frontendNode {

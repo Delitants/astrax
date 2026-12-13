@@ -23,9 +23,8 @@
 .users-page .users-status { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: .25rem .55rem; color: var(--ink); background: #f2f6f4; font-size: .75rem; font-weight: 650; }
 .users-page .users-status[data-enabled="false"] { color: var(--muted); background: #f3f2ee; }
 .users-page .users-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
-.users-page button, .users-page input, .users-page select { min-height: 44px; max-width: 100%; font: inherit; }
-.users-page button { font-size: .8rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
-.users-page .users-actions button { border: 1px solid var(--line); background: transparent; color: var(--brand); padding: .4rem .6rem; }
+.users-page :is(input:not([type="checkbox"]), select) { min-height: var(--action-size); max-width: 100%; padding-block: .375rem; font: inherit; }
+.users-page .users-actions button { border: 1px solid var(--line); background: transparent; color: var(--brand); }
 .users-page .users-actions .users-delete { color: var(--danger); }
 .users-page .users-notice { margin: .85rem 0; border: 1px solid var(--line); border-radius: 9px; padding: .75rem .85rem; background: #edf4f3; color: var(--ink); font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; }
 .users-page .users-notice[data-kind="error"] { color: var(--danger); background: #fff7f3; }

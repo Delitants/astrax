@@ -14,7 +14,7 @@ function element() {
 }
 function documentFixture() {
   const ids = ['authView','authLoginForm','authSetupForm','authNotice','dashboard','logoutButton',
-    'changePasswordForm','passwordNotice','managementAddress','authManagementAddress','statusPill',
+    'changePasswordForm','passwordNotice','authManagementAddress',
     'settingsForm','epgForm','epgHealthSources','epgHealthSnapshot','apiSettingsForm',
     'apiListenerStatus','apiOperationDescription','authTitle','authLede','authStatus','authPasswordToggle'];
   const nodes = Object.fromEntries(ids.map(id => [id, element()]));

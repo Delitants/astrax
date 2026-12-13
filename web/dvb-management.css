@@ -38,6 +38,27 @@
   font-size: 0.9rem;
 }
 
+.dvb-cards-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.dvb-card-sync {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.dvb-card-sync[data-sync="live"] { color: #176442; }
+.dvb-card-sync[data-sync="stale"] { color: var(--danger); }
+
+[data-dvb-tone="available"] { --dvb-tone: #174b8c; --dvb-tone-bg: #eef5ff; --dvb-tone-line: #c5d8f1; }
+[data-dvb-tone="active"] { --dvb-tone: #176442; --dvb-tone-bg: #e9f6ec; --dvb-tone-line: #bfdcc8; }
+[data-dvb-tone="busy_external"] { --dvb-tone: #774619; --dvb-tone-bg: #f9efe3; --dvb-tone-line: #e7d1b9; }
+:is([data-dvb-tone="error"], [data-dvb-tone="offline"]) { --dvb-tone: #a1263b; --dvb-tone-bg: #fbeef1; --dvb-tone-line: #edcbd3; }
+
 .dvb-cards-summary {
   display: flex;
   flex-wrap: wrap;
@@ -50,12 +71,14 @@
   align-items: baseline;
   gap: 0.3rem;
   padding: 0.3rem 0.45rem;
-  border: 0;
-  border-radius: 3px;
-  background: rgba(0, 95, 115, 0.04);
+  border: 1px solid var(--dvb-tone-line, var(--line));
+  border-radius: 5px;
+  color: var(--dvb-tone, var(--ink));
+  background: var(--dvb-tone-bg, rgba(0, 95, 115, 0.04));
 }
 
 .dvb-cards-summary h3 {
+  color: inherit;
   font-size: 0.8rem;
   font-weight: 500;
   letter-spacing: normal;
@@ -68,24 +91,77 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dvb-cards-summary .card:last-child {
-  background: rgba(170, 30, 46, 0.04);
+.dvb-cards-toolbar {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  margin: 0.85rem 0;
 }
 
-.dvb-toolbar.dvb-cards-toolbar {
-  grid-template-columns: minmax(180px, 1.25fr) minmax(150px, 0.8fr) minmax(180px, 1fr);
-  margin-top: 1rem;
+.dvb-card-search {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 0;
 }
 
-.dvb-card-filters[open] {
-  grid-column: 1 / -1;
+.dvb-card-search input {
+  height: var(--action-size);
+  padding-block: 0.25rem;
+  padding-inline-start: 2.25rem;
+  color: var(--ink);
 }
 
-.dvb-card-filters .dvb-toolbar {
-  margin: 0.5rem 0 0;
+.dvb-card-search svg,
+.dvb-card-filter-toggle svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
 }
 
-.dvb-card-filters summary,
+.dvb-card-search svg {
+  position: absolute;
+  inset-inline-start: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.dvb-card-filter-toggle { display: inline-flex; align-items: center; gap: 0.35rem; flex: none; }
+.dvb-card-filter-toggle[aria-expanded="true"] { border-color: var(--brand); background: #e7f1f3; }
+.dvb-card-filter-count {
+  min-width: 1.15rem;
+  padding: 0.12rem 0.25rem;
+  border-radius: 0.35rem;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.72rem;
+}
+
+.dvb-card-filters {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.dvb-card-filters fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.dvb-card-filters legend { padding: 0; margin: 0 0 0.35rem; color: var(--muted); font-size: 0.8rem; font-weight: 650; }
+.dvb-card-choices { display: flex; gap: 0.3rem; flex-wrap: wrap; min-width: 0; }
+.dvb-card-chip[aria-pressed="true"] {
+  border-color: var(--dvb-tone, var(--brand));
+  color: var(--dvb-tone, var(--brand));
+  background: var(--dvb-tone-bg, #e7f1f3);
+}
+.dvb-card-filter-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.55rem; align-items: end; }
+
 .dvb-card-raw summary {
   cursor: pointer;
   color: var(--brand);
@@ -94,14 +170,11 @@
   padding: 0.6rem 0;
 }
 
-[data-panel="dvb-cards"] .dvb-pagination label {
+.dvb-card-page-size {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-}
-
-[data-panel="dvb-cards"] .dvb-pagination select {
-  width: auto;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 [data-panel="dvb-cards"] .dvb-pagination .actions {
@@ -166,7 +239,7 @@
 }
 
 [data-panel="dvb-cards"] .dvb-table-scroll table {
-  min-width: 880px;
+  min-width: 930px;
   table-layout: fixed;
 }
 
@@ -210,7 +283,6 @@
 
 .dvb-group-entries button {
   text-align: left;
-  font-size: 0.8rem;
 }
 
 .dvb-mobile-group {
@@ -290,10 +362,13 @@
 .dvb-bulk-results { margin-top: 0.75rem; overflow-wrap: anywhere; }
 .dvb-bulk-results ul { max-height: 22rem; overflow: auto; padding-left: 1.5rem; }
 .dvb-bulk-results li { margin: 0.5rem 0; white-space: pre-wrap; }
+@media (max-width: 920px) {
+  .dvb-bulk-bar { position: static; box-shadow: none; }
+}
 @media (max-width: 700px) {
-  .dvb-bulk-bar { bottom: 0; padding: 0.5rem; gap: 0.4rem; }
+  .dvb-bulk-bar { padding: 0.5rem; gap: 0.4rem; }
   .dvb-bulk-bar .dvb-selection-count { flex: 1 1 100%; }
-  .dvb-bulk-bar button, .dvb-bulk-bar select, .dvb-stream-select { min-height: 44px; }
+  .dvb-bulk-bar select, .dvb-stream-select { min-height: var(--action-size); }
   .dvb-bulk-bar .hint { font-size: 0.7rem; }
 }
 
@@ -452,12 +527,13 @@
   word-break: normal;
 }
 
-[data-panel="dvb-cards"] th:nth-child(1) { width: 12%; }
-[data-panel="dvb-cards"] th:nth-child(2) { width: 16%; }
-[data-panel="dvb-cards"] th:nth-child(3) { width: 15%; }
-[data-panel="dvb-cards"] th:nth-child(4) { width: 23%; }
-[data-panel="dvb-cards"] th:nth-child(5) { width: 19%; }
-[data-panel="dvb-cards"] th:nth-child(6) { width: 15%; }
+[data-panel="dvb-cards"] th:nth-child(1) { width: 8%; }
+[data-panel="dvb-cards"] th:nth-child(2) { width: 20%; }
+[data-panel="dvb-cards"] th:nth-child(3) { width: 12%; }
+[data-panel="dvb-cards"] th:nth-child(4) { width: 13%; }
+[data-panel="dvb-cards"] th:nth-child(5) { width: 17%; }
+[data-panel="dvb-cards"] th:nth-child(6) { width: 13%; }
+[data-panel="dvb-cards"] th:nth-child(7) { width: 17%; }
 
 .dvb-card-primary,
 .dvb-card-secondary {
@@ -479,24 +555,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-[data-status] .dvb-card-primary {
+.dvb-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 650;
+}
+
+.dvb-card-icon {
+  flex: none;
+  width: 2.4rem;
+  height: 1.7rem;
+  object-fit: contain;
+}
+
+[data-label="Status/owner"] .dvb-card-primary {
   display: inline-block;
   font-weight: 600;
   font-size: 0.72rem;
   padding: 0.05rem 0.4rem;
   border-radius: 1rem;
-  background: rgba(0, 95, 115, 0.08);
-}
-
-[data-status="active"] .dvb-card-primary,
-[data-status="available"] .dvb-card-primary {
-  color: var(--brand);
-}
-
-[data-status="error"] .dvb-card-primary,
-[data-status="offline"] .dvb-card-primary {
-  color: var(--danger);
-  background: rgba(170, 30, 46, 0.08);
+  color: var(--dvb-tone, var(--ink));
+  background: var(--dvb-tone-bg, rgba(0, 95, 115, 0.08));
 }
 
 .dvb-card-actions {
@@ -505,9 +585,6 @@
 
 .dvb-card-actions button {
   display: inline-block;
-  padding: 0.4rem 0.5rem;
-  min-height: 30px;
-  font-size: 0.75rem;
   margin: 0 0 0.25rem 0.2rem;
 }
 
@@ -598,12 +675,6 @@
     padding: 0.75rem;
   }
 
-  .dvb-card-dialog button {
-    min-height: 44px;
-    padding: 0.5rem;
-    font-size: 0.8rem;
-  }
-
   .dvb-card-details dl {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
@@ -638,20 +709,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dvb-toolbar.dvb-cards-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dvb-cards-toolbar > label:first-child,
-  .dvb-card-filters .dvb-toolbar > label:last-child {
-    grid-column: 1 / -1;
-  }
-
-  [data-panel="dvb-cards"] button,
-  [data-panel="dvb-cards"] select,
-  [data-panel="dvb-cards"] input,
   [data-panel="dvb-cards"] summary {
-    min-height: 44px;
+    min-height: var(--action-size);
   }
 
   [data-panel="dvb-cards"] .dvb-table-scroll {
@@ -683,7 +742,7 @@
 
   [data-panel="dvb-cards"] tr[data-card-id] {
     display: grid;
-    grid-template-areas: "card status" "hardware transport" "signal actions";
+    grid-template-areas: "card status" "hardware hardware" "capability transport" "signal actions";
     grid-template-columns: repeat(2, minmax(0, 1fr));
     border: 1px solid var(--line);
     border-radius: 10px;
@@ -709,12 +768,13 @@
     text-transform: uppercase;
   }
 
-  [data-panel="dvb-cards"] tr[data-card-id] td:nth-child(1) { grid-area: card; }
-  [data-panel="dvb-cards"] tr[data-card-id] td:nth-child(2) { grid-area: hardware; }
-  [data-panel="dvb-cards"] tr[data-card-id] td:nth-child(3) { grid-area: status; }
-  [data-panel="dvb-cards"] tr[data-card-id] td:nth-child(4) { grid-area: transport; }
-  [data-panel="dvb-cards"] tr[data-card-id] td:nth-child(5) { grid-area: signal; }
-  [data-panel="dvb-cards"] tr[data-card-id] td:nth-child(6) { grid-area: actions; }
+  [data-panel="dvb-cards"] td[data-label="Card"] { grid-area: card; }
+  [data-panel="dvb-cards"] td[data-label="Hardware"] { grid-area: hardware; }
+  [data-panel="dvb-cards"] td[data-label="Capability"] { grid-area: capability; }
+  [data-panel="dvb-cards"] td[data-label="Status/owner"] { grid-area: status; }
+  [data-panel="dvb-cards"] td[data-label="Transport/usage"] { grid-area: transport; }
+  [data-panel="dvb-cards"] td[data-label="Signal"] { grid-area: signal; }
+  [data-panel="dvb-cards"] td[data-label="Actions"] { grid-area: actions; }
 
   .dvb-card-actions button {
     display: block;
@@ -812,10 +872,9 @@
   [data-panel="dvb-streams"] .dvb-stream-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-panel="dvb-streams"] .dvb-stream-filters > label:first-child { grid-column: 1 / -1; }
   [data-panel="dvb-streams"] .dvb-stream-advanced .dvb-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-panel="dvb-streams"] button,
-  [data-panel="dvb-streams"] input,
+  [data-panel="dvb-streams"] input:not([type="checkbox"]),
   [data-panel="dvb-streams"] select,
-  [data-panel="dvb-streams"] summary { min-height: 44px; }
+  [data-panel="dvb-streams"] summary { min-height: var(--action-size); }
   [data-panel="dvb-streams"] .dvb-table-scroll { max-height: 65dvh; }
   [data-panel="dvb-streams"] .dvb-table-scroll table { min-width: 0; display: block; }
   [data-panel="dvb-streams"] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -829,7 +888,7 @@
 [data-panel="dvb-streams"] .dvb-group-entries button {
   display: flex;
   gap: 0.2rem;
-  align-items: start;
+  align-items: center;
   background: #edf0eb;
   color: var(--ink);
 }
@@ -900,6 +959,5 @@
   .dvb-stream-editor fieldset { padding: 0.7rem; }
   .dvb-stream-editor input:not([type="checkbox"]),
   .dvb-stream-editor select,
-  .dvb-stream-editor button,
-  .dvb-stream-editor summary { min-height: 44px; }
+  .dvb-stream-editor summary { min-height: var(--action-size); }
 }

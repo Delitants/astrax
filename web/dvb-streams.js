@@ -35,6 +35,7 @@ export function createDVBStreamsController({requestJSON, confirmAction = message
   let pageRead, groupRead, groups = [], counts = {}, groupsReady = false, searchTimer, eventTimer, sequence = 0, pageFacets = {};
   let mutation, groupView, actionText = '', actionFailed = false, searchInvalid = false;
   let bulkLock, bulkOutcome, bulkText = '', bulkFailed = false, editorOpening = false, scanOpening = false, viewChange;
+  let editorOpener, scanOpener;
   let cards = [], cardsReady = false, cardsError = '', cardRead;
   const revisions = new Map(), runtimeSamples = new Map(), cardOwnership = new Map();
   const pendingRuntime = new Set();
@@ -176,16 +177,28 @@ export function createDVBStreamsController({requestJSON, confirmAction = message
       : bulk.Action.value === 'assign_adapter' ? `Requested preference, not actual placement. Availability and tuning are not guaranteed.${warning}` : '');
     message('dvbBulkNotice',bulkText || 'Select streams on this page to apply an action.',bulkFailed);
   }
-  async function edit(id) {
-    if (!active || !canManage() || writeBusy() || groupView || typeof openEditor !== 'function') return;
-    editorOpening = true; groupEnabled();
-    try {await openEditor(id);} finally {editorOpening = false;groupEnabled();}
+  function syncDialogFocus() {
+    // Opening disables the trigger before showModal, so the native dialog cannot restore it.
+    groupEnabled();
+    if (!editorOpening && !editorDialog?.open) {
+      if (active && editorOpener?.isConnected && !editorOpener.disabled) editorOpener.focus({preventScroll:true});
+      editorOpener = undefined;
+    }
+    if (!scanOpening && !scanDialog?.open) {
+      if (active && scanOpener?.isConnected && !scanOpener.disabled) scanOpener.focus({preventScroll:true});
+      scanOpener = undefined;
+    }
   }
-  async function scan() {
+  async function edit(id, opener) {
+    if (!active || !canManage() || writeBusy() || groupView || typeof openEditor !== 'function') return;
+    editorOpener = opener; editorOpening = true; groupEnabled();
+    try {await openEditor(id);} finally {editorOpening = false;syncDialogFocus();}
+  }
+  async function scan(opener) {
     // Its own known/unknown job may be reopened, but not over another writer.
     if (!active || !canManage() || otherWriteBusy() || groupView || scanOpening || scanDialog?.open || typeof openScan !== 'function') return;
-    scanOpening = true;groupEnabled();
-    try {await openScan();} finally {scanOpening = false;groupEnabled();}
+    scanOpener = opener;scanOpening = true;groupEnabled();
+    try {await openScan();} finally {scanOpening = false;syncDialogFocus();}
   }
   async function applyBulk() {
     if (!active || !bulkAllowed(bulk.Action.value) || writeBusy() || groupView || !selected.size || bulk.Apply.disabled) return;
@@ -594,7 +607,7 @@ export function createDVBStreamsController({requestJSON, confirmAction = message
     cells[0].append(selection,row.name,row.group,toggle);cells[1].append(row.transport);cells[2].append(row.requested);cells[3].append(row.actual);cells[4].append(row.status,row.descrambling,output,row.metrics);
     if (typeof openEditor === 'function') {
       row.edit = node('button','Edit'); row.edit.type = 'button';
-      row.edit.addEventListener('click', () => {void edit(row.item.id);});
+      row.edit.addEventListener('click', () => {void edit(row.item.id,row.edit);});
       cells[0].append(row.edit);
     }
     return row;
@@ -796,8 +809,8 @@ export function createDVBStreamsController({requestJSON, confirmAction = message
   prev.addEventListener('click', () => {if (!prev.disabled) change({page:query.page - 1});});
   next.addEventListener('click', () => {if (!next.disabled) change({page:query.page + 1});});
   refresh.addEventListener('click', () => {void resync();});
-  find('addDVBStreamBtn').addEventListener('click', () => {void edit(null);});
-  find('openDVBScanBtn').addEventListener('click', () => {void scan();});
+  find('addDVBStreamBtn').addEventListener('click', event => {void edit(null,event.currentTarget);});
+  find('openDVBScanBtn').addEventListener('click', event => {void scan(event.currentTarget);});
   bulk.Apply.addEventListener('click',() => {void applyBulk();});
   bulk.Clear.addEventListener('click',() => {if (active && controlsAllowed() && !writeBusy() && !groupView) {clearSelection();bulkEnabled();}});
   for (const key of ['Action','Group','AdapterMode','Card']) bulk[key].addEventListener('change',() => {
@@ -808,8 +821,8 @@ export function createDVBStreamsController({requestJSON, confirmAction = message
     if (active && controlsAllowed() && !writeBusy() && !groupView && total !== null) for (const id of rows.keys()) setSelected(id,selectPage.checked);
     bulkEnabled();
   });
-  editorDialog?.addEventListener('close',groupEnabled);
-  scanDialog?.addEventListener('close',groupEnabled);
+  editorDialog?.addEventListener('close',syncDialogFocus);
+  scanDialog?.addEventListener('close',syncDialogFocus);
   scanDialog?.addEventListener('dvb-scan-statechange',groupEnabled);
   buttons.add.addEventListener('click', () => openGroup(null,buttons.add));
   buttons.rename.addEventListener('click', () => openGroup(query.group,buttons.rename));
@@ -839,6 +852,7 @@ export function createDVBStreamsController({requestJSON, confirmAction = message
     },
     deactivate() {
       cancelRuntimePaint();nextRuntimeAt = 0;
+      editorOpener = scanOpener = undefined;
       active = false; ++life; ++epoch;runtimeSamples.clear();cardOwnership.clear();nextPageReadAt = 0; dirty = {page:false,groups:false,facets:false,cards:false};facetRead?.abort.abort();facetRead = undefined;setLiveState({state:'stopped'}); cancelDebounce();invalidatePage();invalidateGroups();closeDialog(true);
       cardRead?.abort.abort();cardRead = undefined;cardsReady = false;groupEnabled();
     },
