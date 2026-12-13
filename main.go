@@ -30,15 +30,34 @@ import (
 var webFS embed.FS
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "reset-admin-password" {
+		if err := runResetAdminPassword(os.Args[2:], os.Stdin, os.Stdout); err != nil {
+			log.Fatalf("administrator recovery: %v", err)
+		}
+		return
+	}
 	listen := flag.String("listen", "", "HTTP control web listen address (defaults to config control_listen)")
 	httpsListen := flag.String("https-listen", "", "HTTPS control web listen address (defaults to config control_listen_https)")
 	configPath := flag.String("config", "./astrax-config.json", "path to config file")
 	force := flag.Bool("force", false, "allow multiple instances with the same config")
 	ownerHelper := flag.String("dvb-owner-helper", "", "absolute path to a read-only DVB ownership helper (no arguments)")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: astrax [flags]\nLocal administrator recovery: astrax reset-admin-password --help")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
+	if flag.NArg() != 0 {
+		log.Fatal("unexpected positional arguments; use astrax --help")
+	}
 	if *ownerHelper != "" && (!filepath.IsAbs(*ownerHelper) || filepath.Clean(*ownerHelper) != *ownerHelper) {
 		log.Fatal("dvb-owner-helper must be an absolute executable path")
 	}
+
+	runtimeLease, err := adminauth.LockRuntime(*configPath)
+	if err != nil {
+		log.Fatalf("cannot acquire AstraX runtime lock: %v", err)
+	}
+	defer runtimeLease.Close()
 
 	pidFile := pidFilePath(*configPath)
 	if !*force {
